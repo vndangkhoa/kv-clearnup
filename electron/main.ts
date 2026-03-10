@@ -22,7 +22,8 @@ const startBackend = () => {
     return;
   }
 
-  const backendPath = path.join(process.resourcesPath, 'backend');
+  const backendExec = process.platform === 'win32' ? 'backend.exe' : 'backend';
+  const backendPath = path.join(process.resourcesPath, backendExec);
   console.log('Starting backend from:', backendPath);
 
   try {

@@ -292,7 +292,8 @@ var startBackend = () => {
     console.log("Development mode: Backend should be running via start-go.sh");
     return;
   }
-  const backendPath = import_path3.default.join(process.resourcesPath, "backend");
+  const backendExec = process.platform === "win32" ? "backend.exe" : "backend";
+  const backendPath = import_path3.default.join(process.resourcesPath, backendExec);
   console.log("Starting backend from:", backendPath);
   try {
     backendProcess = (0, import_child_process3.spawn)(backendPath, [], {

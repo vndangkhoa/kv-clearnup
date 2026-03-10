@@ -1,5 +1,5 @@
 {
-  "name": "Lumina",
+  "name": "lumina",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -10,7 +10,9 @@
     "electron:build": "node scripts/build-electron.mjs",
     "build": "tsc -b && vite build",
     "build:go:mac": "sh scripts/build-go.sh",
+    "build:go:win": "GOOS=windows GOARCH=amd64 go build -ldflags=\"-s -w\" -o backend/dist/windows/backend.exe backend/main.go",
     "build:mac": "pnpm run build:go:mac && pnpm run build && pnpm run electron:build && electron-builder --mac --universal",
+    "build:win": "pnpm run build:go:win && pnpm run build && pnpm run electron:build && electron-builder --win portable --x64",
     "lint": "eslint .",
     "preview": "vite preview",
     "preinstall": "node scripts/check-pnpm.js"
@@ -64,24 +66,30 @@
       ],
       "icon": "build/icon.png",
       "category": "public.app-category.utilities",
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "extraResources": [
+        {
+          "from": "backend/dist/universal/backend",
+          "to": "backend"
+        }
+      ]
     },
     "win": {
       "target": [
         "portable"
       ],
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "extraResources": [
+        {
+          "from": "backend/dist/windows/backend.exe",
+          "to": "backend.exe"
+        }
+      ]
     },
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
       "package.json"
-    ],
-    "extraResources": [
-      {
-        "from": "backend/dist/universal/backend",
-        "to": "backend"
-      }
     ]
   }
 }

@@ -1,11 +1,8 @@
 package main
 
 import (
-	"embed"
 	"encoding/json"
 	"fmt"
-	"io"
-	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -18,9 +15,6 @@ import (
 	"github.com/kv/clearnup/backend/internal/platform"
 	"github.com/kv/clearnup/backend/internal/scanner"
 )
-
-//go:embed all:dist
-var distFS embed.FS
 
 const Port = ":36969"
 
@@ -53,42 +47,8 @@ func main() {
 	http.HandleFunc("/api/apps/action", handleAppAction)
 	http.HandleFunc("/api/apps/uninstall", handleAppUninstall)
 
-	// Static File Serving (SPA Support)
-	// Check if we are running with embedded files or local dist
-	// Priority: Embedded (Production) -> Local dist (Dev/Preview)
-
-	// Try to get a sub-fs for "dist" from the embedded FS
-	distRoot, err := fs.Sub(distFS, "dist")
-	if err == nil {
-		fmt.Println("📂 Serving embedded static files")
-		// Check if it's actually populated (sanity check)
-		if _, err := distRoot.Open("index.html"); err == nil {
-			fsrv := http.FileServer(http.FS(distRoot))
-			http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-				if filepath.Ext(r.URL.Path) == "" {
-					// Read index.html from embedded
-					index, _ := distRoot.Open("index.html")
-					stat, _ := index.Stat()
-					http.ServeContent(w, r, "index.html", stat.ModTime(), index.(io.ReadSeeker))
-					return
-				}
-				fsrv.ServeHTTP(w, r)
-			})
-		} else {
-			// Fallback to local ./dist if embedded is empty (e.g. dev mode without build)
-			if _, err := os.Stat("dist"); err == nil {
-				fmt.Println("📂 Serving static files from local ./dist")
-				fs := http.FileServer(http.Dir("dist"))
-				http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-					if filepath.Ext(r.URL.Path) == "" {
-						http.ServeFile(w, r, "dist/index.html")
-						return
-					}
-					fs.ServeHTTP(w, r)
-				})
-			}
-		}
-	}
+	// Static File Serving is handled directly by Electron.
+	// Backend only needs to provide API routes.
 
 	fmt.Printf("🚀 Antigravity Backend running on http://localhost%s\n", Port)
 
