@@ -66,6 +66,12 @@
       "category": "public.app-category.utilities",
       "hardenedRuntime": false
     },
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
     "files": [
       "dist/**/*",
       "dist-electron/**/*",

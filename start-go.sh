@@ -26,7 +26,7 @@ GO_PID=$!
 echo "✨ Starting Frontend..."
 # Check for pnpm or fallback
 if command -v pnpm &> /dev/null; then
-    pnpm run dev
+    pnpm run dev:electron
 else
     # Fallback if pnpm is also missing from PATH but bun is there
     bun run dev

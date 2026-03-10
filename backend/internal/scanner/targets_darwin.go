@@ -32,6 +32,8 @@ func GetScanTargets(category string) []string {
 			filepath.Join(home, "Library", "Logs"),
 			filepath.Join(home, "Library", "Developer", "Xcode", "DerivedData"),
 		}
+	case "trash":
+		return []string{filepath.Join(home, ".Trash")}
 	default:
 		return []string{}
 	}

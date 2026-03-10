@@ -147,6 +147,26 @@ export const API = {
         }
     },
 
+    cleanXcode: async (): Promise<{ cleared: number; message: string }> => {
+        try {
+            const res = await fetch(`${API_BASE}/clean-xcode`, { method: "POST" });
+            return await res.json();
+        } catch (e) {
+            console.error(e);
+            return { cleared: 0, message: "Xcode cleanup failed" };
+        }
+    },
+
+    cleanHomebrew: async (): Promise<{ cleared: number; message: string }> => {
+        try {
+            const res = await fetch(`${API_BASE}/clean-homebrew`, { method: "POST" });
+            return await res.json();
+        } catch (e) {
+            console.error(e);
+            return { cleared: 0, message: "Homebrew cleanup failed" };
+        }
+    },
+
     getSystemInfo: async (): Promise<SystemInfo | null> => {
         try {
             const res = await fetch(`${API_BASE}/system-info`);

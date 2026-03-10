@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/kv/clearnup/backend/internal/apps"
 	"github.com/kv/clearnup/backend/internal/cleaner"
@@ -41,6 +42,8 @@ func main() {
 	http.HandleFunc("/api/empty-trash", handleEmptyTrash)
 	http.HandleFunc("/api/clear-cache", handleClearCache)
 	http.HandleFunc("/api/clean-docker", handleCleanDocker)
+	http.HandleFunc("/api/clean-xcode", handleCleanXcode)
+	http.HandleFunc("/api/clean-homebrew", handleCleanHomebrew)
 	http.HandleFunc("/api/system-info", handleSystemInfo)
 	http.HandleFunc("/api/estimates", handleCleaningEstimates)
 
@@ -319,9 +322,18 @@ func handleCleanDocker(w http.ResponseWriter, r *http.Request) {
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
+		message := string(output)
+		if message == "" || len(message) > 500 { // fallback if output is empty mapping or huge
+			message = err.Error()
+		}
+		// If the daemon isn't running, provide a helpful message
+		if strings.Contains(message, "connect: no such file or directory") || strings.Contains(message, "Is the docker daemon running") {
+			message = "Docker daemon is not running. Please start Docker to clean it."
+		}
+
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"cleared": 0,
-			"message": fmt.Sprintf("Docker cleanup failed: %s", err),
+			"message": message,
 		})
 		return
 	}
@@ -329,6 +341,61 @@ func handleCleanDocker(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"cleared": 1,
 		"message": string(output),
+	})
+}
+
+func handleCleanXcode(w http.ResponseWriter, r *http.Request) {
+	enableCors(&w)
+	if r.Method == "OPTIONS" {
+		return
+	}
+
+	home, err := os.UserHomeDir()
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]interface{}{"cleared": 0, "message": "Could not find home directory"})
+		return
+	}
+
+	paths := []string{
+		filepath.Join(home, "Library/Developer/Xcode/DerivedData"),
+		filepath.Join(home, "Library/Developer/Xcode/iOS DeviceSupport"),
+		filepath.Join(home, "Library/Developer/Xcode/Archives"),
+		filepath.Join(home, "Library/Caches/com.apple.dt.Xcode"),
+	}
+
+	totalCleared := int64(0)
+	for _, p := range paths {
+		if stat, err := os.Stat(p); err == nil && stat.IsDir() {
+			size := scanner.GetDirectorySize(p)
+			if err := os.RemoveAll(p); err == nil {
+				totalCleared += size
+			}
+		}
+	}
+
+	json.NewEncoder(w).Encode(map[string]interface{}{"cleared": totalCleared, "message": "Xcode Caches Cleared"})
+}
+
+func handleCleanHomebrew(w http.ResponseWriter, r *http.Request) {
+	enableCors(&w)
+	if r.Method == "OPTIONS" {
+		return
+	}
+
+	cmd := exec.Command("brew", "cleanup", "--prune=all")
+	output, err := cmd.CombinedOutput()
+
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"cleared": 0,
+			"message": fmt.Sprintf("Brew cleanup failed: %s", string(output)),
+		})
+		return
+	}
+
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"cleared": 1,
+		"message": "Homebrew Cache Cleared",
 	})
 }
 

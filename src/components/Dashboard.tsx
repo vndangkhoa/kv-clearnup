@@ -44,11 +44,13 @@ export function Dashboard() {
         const usage = await API.getDiskUsage();
         if (usage) {
             setDiskUsage(usage);
-            // Update Tray Title with total free space from all drives
-            const totalFree = usage.reduce((acc, drive) => acc + parseFloat(drive.freeGB), 0);
-            if (window.electronAPI && window.electronAPI.updateTrayTitle) {
-                window.electronAPI.updateTrayTitle(`${totalFree.toFixed(2)} GB Free`)
-                    .catch(e => console.error("Tray error", e));
+            // Update Tray Title with        
+            if (usage && usage.length > 0) {
+                const mainDisk = usage[0];
+                if (window.electronAPI && window.electronAPI.updateTrayTitle) {
+                    window.electronAPI.updateTrayTitle(`${mainDisk.freeGB} GB`)
+                        .catch(e => console.error("Tray error:", e));
+                }
             }
         }
     };
@@ -273,7 +275,7 @@ export function Dashboard() {
                             onClick={async () => {
                                 const confirmed = await toast.confirm(
                                     'Start Flash Clean?',
-                                    'This will safely remove system caches, logs, trash, and Docker data.'
+                                    'This will safely remove system caches, logs, trash, Xcode caches, Homebrew cache, and Docker data.'
                                 );
                                 if (confirmed) {
                                     setIsScanning(true);
@@ -285,23 +287,35 @@ export function Dashboard() {
                                         const cacheRes = await API.clearCache();
                                         await API.emptyTrash();
                                         const dockerRes = await API.cleanDocker();
+                                        const xcodeRes = await API.cleanXcode();
+                                        const brewRes = await API.cleanHomebrew();
 
                                         refreshDiskUsage();
                                         scanCategories();
 
                                         // Calculate total and formatted details
-                                        const totalFreed = cacheRes.cleared + trashSize + (dockerRes.cleared || 0);
+                                        const totalFreed = cacheRes.cleared + trashSize + (dockerRes.cleared || 0) + (xcodeRes.cleared || 0) + (brewRes.cleared || 0);
                                         const details = [];
                                         if (cacheRes.cleared > 0) details.push('Cache');
                                         if (trashSize > 0) details.push('Trash');
                                         if (dockerRes.cleared > 0) details.push('Docker');
+                                        if (xcodeRes.cleared > 0) details.push('Xcode');
+                                        if (brewRes.cleared > 0) details.push('Homebrew');
 
                                         const detailStr = details.length > 0 ? ` (${details.join(', ')})` : '';
 
+                                        // Include the docker failure message if there was one
+                                        let finalMessage = `Freed ${formatBytes(totalFreed)}${detailStr}`;
+                                        if (dockerRes.message && dockerRes.cleared === 0 && details.length === 0 && totalFreed === 0) {
+                                            finalMessage = dockerRes.message;
+                                        } else if (dockerRes.message && dockerRes.cleared === 0) {
+                                            finalMessage += `\nNote: ${dockerRes.message}`;
+                                        }
+
                                         toast.addToast({
-                                            type: 'success',
+                                            type: dockerRes.message && totalFreed === 0 ? 'error' : 'success',
                                             title: 'Flash Clean Complete',
-                                            message: `Freed ${formatBytes(totalFreed)}${detailStr} `
+                                            message: finalMessage
                                         });
                                     } catch (e) {
                                         console.error(e);
@@ -583,20 +597,8 @@ export function Dashboard() {
                                     icon={<Icons.Trash />}
                                     label="Trash"
                                     size={categorySizes.trash >= 0 ? formatBytes(categorySizes.trash) : "Not Scanned"}
-                                    onClick={async () => {
-                                        if (categorySizes.trash > 0) {
-                                            const confirmed = await toast.confirm('Empty Trash?', 'This cannot be undone.');
-                                            if (confirmed) {
-                                                const success = await API.emptyTrash();
-                                                if (success) {
-                                                    setCategorySizes(prev => ({ ...prev, trash: 0 }));
-                                                    refreshDiskUsage();
-                                                    toast.addToast({ type: 'success', title: 'Trash Emptied' });
-                                                }
-                                            }
-                                        }
-                                    }}
-                                    actionIcon={false}
+                                    onClick={() => runScan('trash', 'Trash Content')}
+                                    actionIcon
                                     highlight={categorySizes.trash > 0}
                                     description="Deleted files in Trash"
                                 />

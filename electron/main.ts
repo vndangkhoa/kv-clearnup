@@ -49,12 +49,14 @@ function createTray() {
 
   // Check if dist/tray exists, if not try public/tray (dev mode)
   let finalIconPath = iconPath;
-  if (!fs.existsSync(iconPath)) {
+  if (process.env.NODE_ENV === 'development') {
     finalIconPath = path.join(__dirname, '../public/tray/tray-iconTemplate.png');
   }
 
-  const image = nativeImage.createFromPath(finalIconPath);
-  tray = new Tray(image.resize({ width: 16, height: 16 }));
+  let image = nativeImage.createFromPath(finalIconPath);
+  image.setTemplateImage(true);
+
+  tray = new Tray(image.resize({ width: 18, height: 18 }));
 
   tray.setToolTip('Antigravity Cleaner');
   updateTrayMenu('Initializing...');
